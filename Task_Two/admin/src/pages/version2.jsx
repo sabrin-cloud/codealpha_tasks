@@ -1,0 +1,164 @@
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import { backendUrl, currency } from "../App";
+import { toast } from "react-toastify";
+import { 
+  useReactTable, 
+  getCoreRowModel, 
+  getPaginationRowModel, 
+  getSortedRowModel, 
+  getFilteredRowModel, 
+  flexRender 
+} from "@tanstack/react-table";
+import { Trash2 } from "lucide-react"; // Import the delete icon
+
+const List = ({ token }) => {
+  const [list, setList] = useState([]);
+  const [globalFilter, setGlobalFilter] = useState("");
+  const [sorting, setSorting] = useState([]);
+
+  const fetchList = async () => {
+    try {
+      const response = await axios.get(backendUrl + "/api/product/list");
+      if (response.data.success) {
+        setList(response.data.products);
+      } else {
+        toast.error(response.data.message);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message);
+    }
+  };
+
+  const removeProduct = async (id) => {
+    try {
+      const response = await axios.post(
+        backendUrl + "/api/product/remove",
+        { id },
+        { headers: { token } }
+      );
+
+      if (response.data.success) {
+        toast.success(response.data.message);
+        await fetchList();
+      } else {
+        toast.error(response.data.message);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error(error.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchList();
+  }, []);
+
+  const columns = [
+    {
+      accessorKey: "image",
+      header: "Image",
+      cell: (info) => <img className="w-12" src={info.getValue()[0]} alt="Product" />,
+    },
+    { accessorKey: "name", header: "Name" },
+    { accessorKey: "category", header: "Category" },
+    { accessorKey: "price", header: "Price", cell: (info) => `${currency} ${info.getValue()}` },
+    {
+      accessorKey: "action",
+      header: "Action",
+      cell: (info) => (
+        <div className="flex justify-center">
+          <button
+            onClick={() => removeProduct(info.row.original._id)}
+            className="text-red-500 hover:text-red-700"
+          >
+            <Trash2 size={20} />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const table = useReactTable({
+    data: list,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    state: {
+      globalFilter,
+      sorting,
+    },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setGlobalFilter,
+  });
+
+  return (
+    <>
+      <p className="mb-2 text-lg font-semibold">All Products List</p>
+
+      {/* Search Bar */}
+      <input
+        type="text"
+        placeholder="Search..."
+        value={globalFilter}
+        onChange={(e) => setGlobalFilter(e.target.value)}
+        className="border px-3 py-1 rounded mb-4 w-full md:w-1/3"
+      />
+
+      {/* Table */}
+      <table className="w-full border-collapse border border-gray-300">
+        <thead className="bg-gray-100">
+          {table.getHeaderGroups().map((headerGroup) => (
+            <tr key={headerGroup.id}>
+              {headerGroup.headers.map((header) => (
+                <th
+                  key={header.id}
+                  className="border p-2 cursor-pointer"
+                  onClick={header.column.getToggleSortingHandler()}
+                >
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {header.column.getIsSorted() === "asc" ? " 🔼" : header.column.getIsSorted() === "desc" ? " 🔽" : ""}
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row) => (
+            <tr key={row.id} className="border">
+              {row.getVisibleCells().map((cell) => (
+                <td key={cell.id} className="border p-2">
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Pagination */}
+      <div className="flex justify-between items-center mt-4">
+        <button
+          onClick={() => table.previousPage()}
+          disabled={!table.getCanPreviousPage()}
+          className="px-3 py-1 border rounded bg-gray-200"
+        >
+          Previous
+        </button>
+        <p>Page {table.getState().pagination.pageIndex + 1}</p>
+        <button
+          onClick={() => table.nextPage()}
+          disabled={!table.getCanNextPage()}
+          className="px-3 py-1 border rounded bg-gray-200"
+        >
+          Next
+        </button>
+      </div>
+    </>
+  );
+};
+
+export default List;

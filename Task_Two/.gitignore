@@ -1,0 +1,7 @@
+# Ignore node_modules and .env in the backend directory
+node_modeules
+*.env
+backend/node_modules/
+backend/.env
+
+
